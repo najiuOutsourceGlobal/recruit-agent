@@ -47,10 +47,9 @@ GATEWAY_ADMIN_KEY=<random, openssl rand -hex 32>
 ADAPTER_MODE=mock
 ANTHROPIC_API_KEY=<from console.anthropic.com>
 ANTHROPIC_MODEL=claude-haiku-5-5
-DEEPGRAM_API_KEY=<from console.deepgram.com>
-TTS_PROVIDER=elevenlabs
-TTS_API_KEY=<from elevenlabs.io>
-TTS_VOICE_ID=<a Nigerian English voice>
+DEEPGRAM_API_KEY=<from console.deepgram.com: used for both speech-to-text and the voice>
+TTS_PROVIDER=deepgram
+TTS_VOICE_ID=aura-2-thalia-en
 ```
 
 Keep `ADAPTER_MODE=mock` until the live Worknation and ERP adapters are implemented; then add

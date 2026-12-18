@@ -9,10 +9,10 @@ An AI voice agent, **Mary**, that runs Outsource Global's recruitment phone scre
 
 ## Run the demo locally (no dialler needed)
 
-You need Docker, Node 22 + pnpm, Python 3.11+ + uv, and API keys for Anthropic, Deepgram and ElevenLabs (or Cartesia).
+You need Docker, Node 22 + pnpm, Python 3.11+ + uv, and API keys for Anthropic and Deepgram (Deepgram does both the listening and Mary's voice).
 
 ```bash
-cp .env.example .env        # fill in ANTHROPIC_API_KEY, DEEPGRAM_API_KEY, TTS_API_KEY (+ TTS_VOICE_ID)
+cp .env.example .env        # fill in ANTHROPIC_API_KEY and DEEPGRAM_API_KEY
 make install
 make infra                  # Postgres, Redis, MinIO, LiveKit (dev mode: key devkey / secret secret)
 cd apps/voice-worker && uv run python -m recruit_worker.agent download-files && cd ../..   # VAD + turn-detector models

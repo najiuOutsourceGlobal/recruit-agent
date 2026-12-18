@@ -66,7 +66,7 @@ The voice worker is written in Python on LiveKit Agents, because its SIP, turn-t
 | Voice runtime | Self-hosted LiveKit server + LiveKit SIP, with the LiveKit Agents worker (Python) | Runs in the client’s region; peers with the dialler’s SIP trunk |
 | Speech-to-text | Deepgram (streaming) to start | Test it on Nigerian-accented English and local names (Abuja, Kaduna, Gombe, Jos, WAEC, NECO); you can swap it through the plugin |
 | LLM | Claude via the Anthropic plugin | A fast model for the live call, a larger one for post-call extraction; where it runs depends on the processing-location question |
-| Text-to-speech | ElevenLabs or Cartesia | For the Nigerian demo, choose a voice with a Nigerian English accent and test it with listeners from your target audience |
+| Text-to-speech | Deepgram Aura-2 (same key as speech-to-text) | No Nigerian-accented voice in the catalogue; test the British or other English voices with listeners from your target audience. ElevenLabs or Cartesia remain options |
 | Tool gateway, orchestrator, post-call | Node 22, TypeScript, Fastify | One service each, in a pnpm monorepo |
 | Data | Postgres (calls, turns, outcomes), S3-compatible storage such as MinIO (recordings) | In-region; Prisma or Drizzle for migrations |
 | Queue | Redis + BullMQ | Campaign jobs and post-call jobs |

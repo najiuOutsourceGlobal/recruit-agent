@@ -32,8 +32,13 @@ SCRIPTS = load_scripts_dir(SCRIPTS_DIR)
 
 
 def build_tts():
-    provider = os.environ.get("TTS_PROVIDER", "elevenlabs")
+    """Deepgram by default: one key (DEEPGRAM_API_KEY) covers both speech-to-text and the voice."""
+    provider = os.environ.get("TTS_PROVIDER", "deepgram")
     voice = os.environ.get("TTS_VOICE_ID") or None
+    if provider == "deepgram":
+        if voice and voice.startswith("flux-"):
+            return deepgram.TTSv2(model=voice)  # newer Flux voices (/v2/speak)
+        return deepgram.TTS(model=voice or "aura-2-thalia-en")
     if provider == "cartesia":
         from livekit.plugins import cartesia
 
