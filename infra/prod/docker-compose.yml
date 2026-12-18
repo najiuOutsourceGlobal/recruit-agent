@@ -1,0 +1,81 @@
+# Production stack for one in-region server. Deployed by .github/workflows/deploy.yml.
+# Public: Caddy on 80/443 (HTTPS for the demo site and LiveKit signalling), LiveKit media on 7881/tcp + 50000-50200/udp.
+# Private: gateway, worker, redis (not exposed).
+name: recruit-agent
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DEMO_DOMAIN: ${DEMO_DOMAIN}
+      LIVEKIT_DOMAIN: ${LIVEKIT_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+  livekit:
+    image: livekit/livekit-server:latest  # pin a version once tested
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    depends_on: [redis]
+    ports:
+      - "127.0.0.1:7880:7880"  # local only, for the SIP service
+      - "7881:7881/tcp"
+      - "50000-50200:50000-50200/udp"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:6379:6379"]  # local only, for the SIP service
+
+  gateway:
+    image: ghcr.io/${IMAGE_OWNER}/recruit-agent-gateway:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "8080"
+
+  worker:
+    image: ghcr.io/${IMAGE_OWNER}/recruit-agent-worker:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LIVEKIT_URL: ws://livekit:7880
+      GATEWAY_URL: http://gateway:8080
+    depends_on: [livekit, gateway]
+
+  demo:
+    image: ghcr.io/${IMAGE_OWNER}/recruit-agent-demo:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # The browser connects to LiveKit through Caddy over HTTPS.
+      LIVEKIT_URL: wss://${LIVEKIT_DOMAIN}
+      GATEWAY_URL: http://gateway:8080
+    depends_on: [gateway]
+
+  # Phone calls from the dialler (Phase 4). Start with: docker compose --profile sip up -d
+  sip:
+    image: livekit/sip:latest
+    profiles: ["sip"]
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      SIP_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY}
+        api_secret: ${LIVEKIT_API_SECRET}
+        ws_url: ws://127.0.0.1:7880
+        redis:
+          address: 127.0.0.1:6379
+        sip_port: 5060
+        rtp_port: 10000-10200
+        use_external_ip: true
+
+volumes:
+  caddy_data:

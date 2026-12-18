@@ -48,4 +48,6 @@ make lint
 4. Connect the dialler's SIP trunk: see `docs/dialler-integration.md`.
 5. Agree with the client where model processing (speech-to-text, LLM, TTS) may happen; stored call data is in-region.
 
+Deploying: see `docs/deploy.md`.
+
 See `docs/build-guide.md` for the full build and deploy guide (architecture, phases, demo plan, go-live checklist) and `CLAUDE.md` for the build rules and what's not built yet.
