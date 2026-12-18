@@ -1,0 +1,49 @@
+# Source: CC Team call scripts, "BOOTCAMP Customer Service Training SCRIPT".
+id: bootcamp-notice
+version: 1
+language: en-NG
+agent_name: Mary
+context: [candidate, site, training]
+steps:
+  - id: greet
+    goal: Confirm you are speaking to the candidate.
+    must_say:
+      - "Hello, good {time_of_day}. My name is Mary, an AI assistant calling from Outsource Global Technologies Limited. Am I speaking to {candidate.first_name}?"
+    on: { confirmed: notice, wrong_person: close_wrong_person, busy: callback }
+
+  - id: notice
+    goal: Give the bootcamp start date, schedule and venue.
+    must_say:
+      - "We are calling to inform you that your customer service bootcamp training will begin on {training.start_date}. The training will run for {training.duration} from Monday through Friday, and the time is {training.start_time}. This training marks the next stage following your successful interview."
+      - "Your full attendance is expected, and we encourage you to put in your best effort throughout the training."
+      - "The training venue is {site.address}, {site.city}."
+    next: acknowledge
+
+  - id: acknowledge
+    goal: Ask the candidate to acknowledge the email, then answer questions.
+    must_say:
+      - "We are excited to have you join us for this valuable experience. Please acknowledge the email once you get it."
+    ask: "Do you have any questions?"
+    tools: [search_knowledge_base, transfer_to_recruiter]
+    on: { none: close, transfer: end }
+
+  - id: close
+    must_say: ["Thank you so much for your time. We look forward to seeing you!"]
+    tools: [set_disposition]
+    end: notified
+
+  - id: close_wrong_person
+    must_say: ["Sorry for the trouble. Have a good day."]
+    tools: [set_disposition]
+    end: wrong_person
+
+  - id: callback
+    ask: "When would be a better time for us to call you back?"
+    capture:
+      callback_time: { type: string }
+    tools: [record_screening_answer, set_disposition]
+    end: callback
+
+guardrails:
+  sites: [Abuja, Kaduna, Gombe, Jos]
+  always_transfer_if: [asks_for_human, distressed, legal_question, pay_question]

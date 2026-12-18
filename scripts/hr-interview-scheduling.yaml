@@ -1,0 +1,121 @@
+# Source: CC Team call scripts, "HR INTERVIEW SCHEDULING (Phone screening Applicants and scheduling for interviews)".
+# Changes for an AI caller: the agent says it is an AI assistant; training time, site address and links come from data.
+id: hr-interview-scheduling
+version: 1
+language: en-NG
+agent_name: Mary
+context: [candidate, role, site, training]
+steps:
+  - id: greet
+    goal: Confirm you are speaking to the candidate.
+    must_say:
+      - "Hello, good {time_of_day}. My name is Mary, an AI assistant calling from Outsource Global Technologies Limited. Am I speaking to {candidate.first_name}?"
+    on: { confirmed: purpose, wrong_person: close_wrong_person, busy: callback }
+
+  - id: purpose
+    goal: Explain why you are calling.
+    branch_on: candidate.applied_role
+    cases:
+      customer_service_representative:
+        must_say:
+          - "This call is in regard to your application for the position of Customer Service Representative at Outsource Global."
+        next: location
+      other:
+        must_say:
+          - "We have an opening for a Customer Service Representative at Outsource Global, which we believe might interest you. Is this something you might be interested in?"
+        on: { "yes": location, "no": close_not_interested }
+
+  - id: location
+    goal: Confirm the candidate's location.
+    ask: "Could you please confirm your location with us?"
+    capture:
+      location: { type: string, required: true }
+    tools: [record_screening_answer]
+    next: skills
+
+  - id: skills
+    goal: Check communication and typing skills.
+    ask: "At Outsource Global, we're seeking people who communicate effectively and can type on a computer. Is this a skill you possess?"
+    capture:
+      has_core_skills: { type: boolean, required: true }
+    tools: [record_screening_answer]
+    next: background
+
+  - id: background
+    goal: Learn the candidate's highest qualification and work experience.
+    ask: "Tell me briefly about yourself: your highest level of qualification and previous work experience."
+    capture:
+      highest_qualification: { type: string }
+      work_experience: { type: string }
+    tools: [record_screening_answer]
+    next: training_terms
+
+  - id: training_terms
+    goal: Explain the training and confirm the candidate accepts it.
+    must_say:
+      - "If you're successful at the interview, you'll undergo {training.duration} of physical training in customer service, Monday to Friday at {training.start_time}. After that, you can take up the position of Call Center Agent. Is this something you're okay with?"
+    capture:
+      accepts_training: { type: boolean, required: true }
+    tools: [record_screening_answer]
+    on: { "yes": schedule, "no": close_not_interested }
+
+  - id: schedule
+    goal: Agree a convenient interview time.
+    ask: "We're inviting you for an interview. When would be a convenient time for you to come in?"
+    tools: [check_interview_slots, book_interview]
+    on: { booked: invite, no_slots: callback }
+
+  - id: invite
+    goal: Tell the candidate about the invite email, then check their documents.
+    must_say:
+      - "I'll be sending you the invite for the interview. It will contain a link to Worknation. Please register on the platform and take the customer service assessment. We'll also send you a link to practise your typing speed and accuracy before the interview assessment."
+    tools: [send_interview_invite, check_documents]
+    on: { documents_ok: what_to_bring, documents_missing: missing_documents }
+
+  - id: missing_documents
+    goal: Tell the candidate which documents are mandatory.
+    must_say:
+      - "You were expected to submit your documents during the application, but we noticed they weren't provided. Please come with a hard copy of your highest educational qualification certificate and your Senior Secondary Certificate, WAEC or NECO. These documents are mandatory."
+    next: what_to_bring
+
+  - id: what_to_bring
+    goal: Give the site address and what to bring.
+    must_say:
+      - "Our location is {site.address}, {site.city}. Please come with a valid means of identification and a hard copy of your CV, and do acknowledge the email once you get it."
+    next: questions
+
+  - id: questions
+    goal: Answer questions only from the knowledge base; offer a recruiter if unsure.
+    ask: "Do you have any questions?"
+    tools: [search_knowledge_base, transfer_to_recruiter]
+    on: { none: close, transfer: end }
+
+  - id: close
+    goal: Close politely.
+    must_say: ["Thank you so much for your time."]
+    tools: [set_disposition]
+    end: interview_booked
+
+  - id: close_not_interested
+    goal: Close politely without pressure.
+    must_say: ["Thank you for your time, and all the best."]
+    tools: [set_disposition]
+    end: not_interested
+
+  - id: close_wrong_person
+    goal: Apologise and end the call.
+    must_say: ["Sorry for the trouble. Have a good day."]
+    tools: [set_disposition]
+    end: wrong_person
+
+  - id: callback
+    goal: Agree a better time to call back.
+    ask: "When would be a better time for us to call you back?"
+    capture:
+      callback_time: { type: string }
+    tools: [record_screening_answer, set_disposition]
+    end: callback
+
+guardrails:
+  sites: [Abuja, Kaduna, Gombe, Jos]
+  always_transfer_if: [asks_for_human, distressed, legal_question, pay_question]

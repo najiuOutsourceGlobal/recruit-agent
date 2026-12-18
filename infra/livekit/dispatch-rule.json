@@ -1,0 +1,7 @@
+{
+  "dispatch_rule": {
+    "name": "recruit-calls",
+    "rule": { "dispatchRuleIndividual": { "roomPrefix": "call-" } },
+    "roomConfig": { "agents": [{ "agentName": "recruit-agent" }] }
+  }
+}

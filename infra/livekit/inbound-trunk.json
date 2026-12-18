@@ -1,0 +1,12 @@
+{
+  "trunk": {
+    "name": "dialler-inbound",
+    "numbers": [],
+    "allowed_addresses": ["REPLACE_WITH_DIALLER_CIDR"],
+    "headers_to_attributes": {
+      "X-Candidate-Id": "candidate_id",
+      "X-Requisition-Id": "requisition_id",
+      "X-Script-Id": "script_id"
+    }
+  }
+}

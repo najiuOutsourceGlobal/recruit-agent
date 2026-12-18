@@ -1,0 +1,20 @@
+# Approved answers the agent may use. Only facts stated in the CC team call scripts.
+# Recruiters: add entries here; anything not covered is transferred to a human.
+- id: training-schedule
+  keywords: [training, bootcamp, schedule, days, time, weeks, how long]
+  answer: "After a successful interview, there is physical customer service training running Monday to Friday. The exact start date, time and duration will be in your email."
+- id: worknation
+  keywords: [worknation, register, registration, assessment, link, test]
+  answer: "The interview invite contains a link to Worknation. Please register on the platform and take the customer service assessment before the interview."
+- id: typing
+  keywords: [typing, speed, accuracy, practice, keyboard]
+  answer: "We'll send you a link to practise your typing speed and accuracy in preparation for the interview assessment."
+- id: what-to-bring
+  keywords: [bring, documents, id, identification, cv, resume, certificate, waec, neco]
+  answer: "Please come with a valid means of identification and a hard copy of your CV. If your documents weren't submitted with your application, also bring your highest qualification certificate and your WAEC or NECO certificate."
+- id: locations
+  keywords: [location, where, address, venue, office, abuja, kaduna, gombe, jos]
+  answer: "We have sites in Abuja, Kaduna, Gombe and Jos. The address for your site is in the email we send you."
+- id: email
+  keywords: [email, invite, acknowledge, confirm, mail]
+  answer: "Please acknowledge the email once you receive it."
