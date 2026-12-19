@@ -267,4 +267,13 @@ async def entrypoint(ctx: JobContext) -> None:
 
 
 if __name__ == "__main__":
-    cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint, agent_name="recruit-agent"))
+    cli.run_app(
+        WorkerOptions(
+            entrypoint_fnc=entrypoint,
+            agent_name="recruit-agent",
+            # Loading the worker takes ~25s on slower machines (e.g. Intel Macs); the 10s default kills it mid-load.
+            initialize_process_timeout=float(os.environ.get("WORKER_INIT_TIMEOUT", "90")),
+            # Keep a process warm so a new call doesn't wait for that load.
+            num_idle_processes=int(os.environ.get("WORKER_IDLE_PROCESSES", "1")),
+        )
+    )
