@@ -9,6 +9,8 @@ export function useCallEvents(callId: string | null) {
     setEvents([]);
     if (!callId) return;
     const source = new EventSource(`/api/stream?callId=${encodeURIComponent(callId)}`);
+    // The gateway replays the whole call on every (re)connect, e.g. after a hosting time limit ends the request.
+    source.onopen = () => setEvents([]);
     source.onmessage = (m) => setEvents((prev) => [...prev, JSON.parse(m.data) as CallEvent]);
     return () => source.close();
   }, [callId]);
