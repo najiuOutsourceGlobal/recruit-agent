@@ -13,7 +13,10 @@ export function AgentState() {
 export function Transcript({ events }: { events: CallEvent[] }) {
   const end = useRef<HTMLDivElement>(null);
   const turns = events.filter((e) => e.type === "turn");
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [turns.length]);
+  useEffect(() => {
+    // Braces matter: newer browsers return a Promise from scrollIntoView, and an effect may only return a cleanup.
+    end.current?.scrollIntoView({ behavior: "smooth" });
+  }, [turns.length]);
   return (
     <div className="transcript">
       {turns.length === 0 && <p className="note">The transcript appears here once the call starts.</p>}
