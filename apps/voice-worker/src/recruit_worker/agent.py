@@ -19,7 +19,7 @@ from typing import Any
 from dotenv import load_dotenv
 from livekit import api, rtc
 from livekit.agents import Agent, AgentSession, JobContext, RunContext, WorkerOptions, cli, function_tool
-from livekit.plugins import anthropic, deepgram, silero
+from livekit.plugins import anthropic, deepgram, openai, silero
 
 from .flow import DONE, Flow, FlowError, load_scripts_dir
 from .gateway import Gateway, GatewayError, create_call
@@ -198,6 +198,13 @@ class RecruiterAgent(Agent):
         return "Transferred."
 
 
+def build_llm():
+    """OpenAI by default (OPENAI_API_KEY); set LLM_PROVIDER=anthropic to use Claude instead."""
+    if os.environ.get("LLM_PROVIDER", "openai").lower() == "anthropic":
+        return anthropic.LLM(model=os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5"), temperature=0.2)
+    return openai.LLM(model=os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"), temperature=0.2)
+
+
 async def transfer(ctx: JobContext, transfer_uri: str | None) -> None:
     """SIP calls: blind transfer (REFER) to the recruiter. Browser demo: leave the room to the /recruiter page."""
     sip = next(
@@ -243,7 +250,7 @@ async def entrypoint(ctx: JobContext) -> None:
 
     session = AgentSession(
         stt=deepgram.STT(model="nova-3", language="en"),
-        llm=anthropic.LLM(model=os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5"), temperature=0.2),
+        llm=build_llm(),
         tts=build_tts(),
         vad=silero.VAD.load(),
         turn_detection=build_turn_detection(),

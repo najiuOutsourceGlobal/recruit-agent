@@ -239,7 +239,7 @@ Secrets go in the host’s secret store, never in the repo. Locally, `.env` is g
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | voice-worker, orchestrator, infra | Self-hosted LiveKit server access |
-| `ANTHROPIC_API_KEY` | voice-worker, postcall | Claude for live calls and extraction |
+| `OPENAI_API_KEY` | voice-worker, postcall | OpenAI LLM for live calls and extraction (default; `LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` to use Claude) |
 | `DEEPGRAM_API_KEY` | voice-worker | Speech-to-text |
 | `TTS_PROVIDER`, `TTS_API_KEY`, `TTS_VOICE_ID` | voice-worker | Text-to-speech |
 | `GATEWAY_URL`, `GATEWAY_SIGNING_SECRET` | all services | Tool calls and per-call tokens |
