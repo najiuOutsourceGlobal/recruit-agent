@@ -249,11 +249,16 @@ async def entrypoint(ctx: JobContext) -> None:
     flow = Flow(SCRIPTS[script_id], call_ctx)
 
     session = AgentSession(
-        stt=deepgram.STT(model="nova-3", language="en"),
+        # 8 kHz is what the phone line delivers, and halves the audio uploaded to Deepgram vs the 16 kHz default.
+        stt=deepgram.STT(model="nova-3", language="en", sample_rate=int(os.environ.get("STT_SAMPLE_RATE", "8000"))),
         llm=build_llm(),
         tts=build_tts(),
         vad=silero.VAD.load(),
-        turn_detection=build_turn_detection(),
+        turn_handling={
+            "turn_detection": build_turn_detection(),
+            # "vad" decides interruptions locally; "adaptive" streams the caller's audio to LiveKit Cloud as well.
+            "interruption": {"mode": os.environ.get("INTERRUPTION_MODE", "vad")},
+        },
     )
 
     @session.on("conversation_item_added")
@@ -263,7 +268,52 @@ async def entrypoint(ctx: JobContext) -> None:
         if text:
             asyncio.create_task(gw.event("turn", {"role": item.role, "text": text}))
 
+    if os.environ.get("DEBUG_AUDIO"):
+        _debug_audio(ctx, session)
+
     await session.start(room=ctx.room, agent=RecruiterAgent(flow, gw, ctx))
+
+
+def _debug_audio(ctx: JobContext, session: AgentSession) -> None:
+    """DEBUG_AUDIO=1: log the caller's mic level every 2s, VAD state changes and raw transcripts."""
+
+    @session.on("user_state_changed")
+    def _on_user_state(ev) -> None:
+        log.info("debug-audio: user state %s -> %s", ev.old_state, ev.new_state)
+
+    @session.on("user_input_transcribed")
+    def _on_transcribed(ev) -> None:
+        log.info("debug-audio: heard (final=%s): %r", ev.is_final, ev.transcript)
+
+    async def meter(track: rtc.Track, who: str) -> None:
+        import numpy as np
+
+        frames, peak, sumsq, n = 0, 0, 0.0, 0
+        async for ev in rtc.AudioStream(track):
+            data = np.frombuffer(ev.frame.data, dtype=np.int16).astype(np.float64)
+            if data.size:
+                peak = max(peak, int(np.abs(data).max()))
+                sumsq += float(np.dot(data, data))
+                n += data.size
+            frames += 1
+            if frames % 200 == 0:  # ~2s at 10ms frames
+                rms = (sumsq / max(n, 1)) ** 0.5
+                log.info(
+                    "debug-audio: %s mic level rms=%.0f peak=%d (of 32767) rate=%dHz",
+                    who, rms, peak, ev.frame.sample_rate,
+                )
+                peak, sumsq, n = 0, 0.0, 0
+
+    @ctx.room.on("track_subscribed")
+    def _on_track(track: rtc.Track, pub: rtc.RemoteTrackPublication, participant: rtc.RemoteParticipant) -> None:
+        if track.kind == rtc.TrackKind.KIND_AUDIO:
+            log.info("debug-audio: subscribed to %s audio (source=%s)", participant.identity, pub.source)
+            asyncio.create_task(meter(track, participant.identity))
+
+    for participant in ctx.room.remote_participants.values():
+        for pub in participant.track_publications.values():
+            if pub.track and pub.track.kind == rtc.TrackKind.KIND_AUDIO:
+                _on_track(pub.track, pub, participant)
 
 
 if __name__ == "__main__":

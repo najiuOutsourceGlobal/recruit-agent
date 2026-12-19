@@ -10,20 +10,34 @@ import { Track } from "livekit-client";
 export function Mic({ phoneQuality }: { phoneQuality: boolean }) {
   const room = useRoomContext();
   useEffect(() => {
+    let cancelled = false;
     let ctx: AudioContext | undefined;
     let stream: MediaStream | undefined;
+    let published: MediaStreamTrack | undefined;
+
     (async () => {
       if (!phoneQuality) {
         await room.localParticipant.setMicrophoneEnabled(true);
         return;
       }
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (cancelled) return stream.getTracks().forEach((t) => t.stop());
       ctx = new AudioContext({ sampleRate: 8000 });
+      // Created outside a click, so browsers start it suspended: it would send silence until resumed.
+      await ctx.resume();
       const dest = ctx.createMediaStreamDestination();
       ctx.createMediaStreamSource(stream).connect(dest);
-      await room.localParticipant.publishTrack(dest.stream.getAudioTracks()[0]!, { source: Track.Source.Microphone });
-    })();
+      const track = dest.stream.getAudioTracks()[0]!;
+      if (cancelled) return;
+      await room.localParticipant.publishTrack(track, { source: Track.Source.Microphone });
+      if (cancelled) return void room.localParticipant.unpublishTrack(track);
+      published = track;
+    })().catch((err) => console.error("microphone setup failed", err));
+
     return () => {
+      // React runs effects twice in dev: unpublish this run's track so the agent never listens to a dead one.
+      cancelled = true;
+      if (published) void room.localParticipant.unpublishTrack(published);
       stream?.getTracks().forEach((t) => t.stop());
       void ctx?.close();
     };
