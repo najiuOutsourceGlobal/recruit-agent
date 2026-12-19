@@ -18,7 +18,16 @@ from typing import Any
 
 from dotenv import load_dotenv
 from livekit import api, rtc
-from livekit.agents import Agent, AgentSession, JobContext, RunContext, WorkerOptions, cli, function_tool
+from livekit.agents import (
+    Agent,
+    AgentSession,
+    JobContext,
+    RunContext,
+    ToolResult,
+    WorkerOptions,
+    cli,
+    function_tool,
+)
 from livekit.plugins import anthropic, deepgram, openai, silero
 
 from .flow import DONE, Flow, FlowError, load_scripts_dir
@@ -96,8 +105,12 @@ class RecruiterAgent(Agent):
         await asyncio.sleep(0.5)
         self.job.shutdown(reason=f"call ended: {disposition}")
 
-    async def _tool(self, name: str, args: dict[str, Any] | None = None) -> Any:
-        self.flow.check_tool(name)
+    async def _tool(self, name: str, args: dict[str, Any] | None = None, *, any_step: bool = False) -> Any:
+        try:
+            if not any_step:
+                self.flow.check_tool(name)
+        except FlowError as e:
+            return {"error": str(e)}
         try:
             return await self.gw.tool(name, args)
         except GatewayError as e:
@@ -106,8 +119,9 @@ class RecruiterAgent(Agent):
     # ---- tools the LLM can call --------------------------------------------------------------
 
     @function_tool()
-    async def advance(self, context: RunContext, outcome: str) -> str:
-        """Move to the next step of the script once the current step's goal is met.
+    async def advance(self, context: RunContext, outcome: str) -> str | ToolResult:
+        """Move to the next step of the script once the current step's goal is met. Say nothing else when you
+        call this: the next step's lines are spoken automatically.
 
         Args:
             outcome: one of the outcomes listed for the current step.
@@ -117,9 +131,11 @@ class RecruiterAgent(Agent):
         except FlowError as e:
             return f"Not allowed: {e}"
         if nxt is None:
-            return "The call is ending."
+            return ToolResult("The call is ending.", reply_required=False)
         asyncio.create_task(self._enter_step())
-        return f"Moved to step {nxt.id}. Its lines are being spoken now; wait for the candidate."
+        # No model reply: the code speaks the next step's lines, so a reply here would repeat or paraphrase them.
+        return ToolResult(f"Moved to step {nxt.id}. Its lines are being spoken now; wait for the candidate.",
+                          reply_required=False)
 
     @function_tool()
     async def record_answer(self, context: RunContext, field: str, value: str) -> str:
@@ -175,18 +191,23 @@ class RecruiterAgent(Agent):
         Args:
             query: the candidate's question.
         """
-        return await self._tool("search_knowledge_base", {"query": query})
+        # Read-only approved answers: allowed in every step, so questions can be answered whenever they come up.
+        return await self._tool("search_knowledge_base", {"query": query}, any_step=True)
 
     @function_tool()
-    async def transfer_to_recruiter(self, context: RunContext, reason: str) -> str:
-        """Hand the call to a human recruiter. Use whenever the candidate asks for a person,
-        is distressed, asks about pay, or asks something the knowledge base can't answer.
+    async def transfer_to_recruiter(self, context: RunContext, reason: str, candidate_agreed: bool) -> str | ToolResult:
+        """Hand the call to a human recruiter. Only call this when the candidate asked to speak to a person, or when
+        you offered to connect them to a recruiter and they said yes. Never transfer without asking first.
 
         Args:
             reason: why the call is being transferred.
+            candidate_agreed: true only if the candidate asked for a person or said yes to your offer.
         """
+        if not candidate_agreed:
+            return ("Not transferred. First ask the candidate whether they would like to speak to one of our "
+                    "recruiters, and transfer only if they say yes.")
         if self.transferred:
-            return "Already transferring."
+            return ToolResult("Already transferring.", reply_required=False)
         self.transferred = True
         summary = (
             f"Step {self.flow.current}. Answers so far: "
@@ -195,7 +216,7 @@ class RecruiterAgent(Agent):
         result = await self.gw.tool("transfer_to_recruiter", {"reason": reason, "summary": summary})
         await self.session.say("Okay, I'll connect you with one of our recruiters now. Please hold.").wait_for_playout()
         await transfer(self.job, result.get("transfer_uri"))
-        return "Transferred."
+        return ToolResult("Transferred.", reply_required=False)
 
 
 def build_llm():
@@ -271,7 +292,19 @@ async def entrypoint(ctx: JobContext) -> None:
     if os.environ.get("DEBUG_AUDIO"):
         _debug_audio(ctx, session)
 
-    await session.start(room=ctx.room, agent=RecruiterAgent(flow, gw, ctx))
+    await session.start(room=ctx.room, agent=RecruiterAgent(flow, gw, ctx), record=recording_options())
+
+
+def recording_options() -> bool | dict[str, bool]:
+    """What LiveKit Cloud stores about each call (audio, transcript, traces, logs) in the project's observability
+    region, which may be outside the client's region. Off by default: the gateway already keeps the transcript.
+    LIVEKIT_RECORD=redacted records with personal data redacted; LIVEKIT_RECORD=true records everything."""
+    mode = os.environ.get("LIVEKIT_RECORD", "false").strip().lower()
+    if mode == "true":
+        return True
+    if mode == "redacted":
+        return {"audio": False, "redaction": True}
+    return False
 
 
 def _debug_audio(ctx: JobContext, session: AgentSession) -> None:

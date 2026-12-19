@@ -132,3 +132,20 @@ def test_instructions_name_allowed_outcomes():
     text = flow.instructions()
     assert "confirmed" in text and "wrong_person" in text
     assert "Never claim to be human" in text
+
+
+def test_instructions_offer_a_recruiter_before_transferring():
+    text = hr().instructions()
+    # Honest when there is no approved answer, instead of guessing.
+    assert "say honestly that you don't know" in text
+    # Asking for a person transfers straight away; everything else is offered first.
+    assert "asks to speak to a person, call transfer_to_recruiter straight away" in text
+    assert "Would you like me to connect you" in text
+    offer_line = next(line for line in text.splitlines() if "one of these applies" in line)
+    assert "pay_question" in offer_line and "asks_for_human" not in offer_line
+
+
+def test_instructions_discourage_repeating():
+    text = hr().instructions()
+    assert "Never repeat or rephrase anything you have already said" in text
+    assert "When you call advance, say nothing else" in text
