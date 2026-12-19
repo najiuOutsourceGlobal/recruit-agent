@@ -3,16 +3,16 @@
 An AI voice agent, **Mary**, that runs Outsource Global's recruitment phone screening calls from the CC team's call scripts, books interviews in Worknation, and hands off to a human recruiter when needed.
 
 - Scripts are YAML step flows (`scripts/`), spoken word for word, with the AI disclosure in the greeting.
-- The LLM (Claude) only interprets the candidate's replies and calls tools allowed in the current step.
+- The LLM (OpenAI by default; Claude optional via `LLM_PROVIDER=anthropic`) only interprets the candidate's replies and calls tools allowed in the current step.
 - All reads and writes to Worknation and the ERP go through one tool gateway with per-call tokens, idempotency and PII masking.
 - Built to run in-region (self-hosted LiveKit, Postgres, Redis, MinIO).
 
 ## Run the demo locally (no dialler needed)
 
-You need Docker, Node 22 + pnpm, Python 3.11+ + uv, and API keys for Anthropic and Deepgram (Deepgram does both the listening and Mary's voice).
+You need Docker, Node 22 + pnpm, Python 3.11+ + uv, and API keys for OpenAI and Deepgram (Deepgram does both the listening and Mary's voice).
 
 ```bash
-cp .env.example .env        # fill in ANTHROPIC_API_KEY and DEEPGRAM_API_KEY
+cp .env.example .env        # fill in OPENAI_API_KEY and DEEPGRAM_API_KEY
 make install
 make infra                  # Postgres, Redis, MinIO, LiveKit (dev mode: key devkey / secret secret)
 cd apps/voice-worker && uv run python -m recruit_worker.agent download-files && cd ../..   # VAD + turn-detector models
