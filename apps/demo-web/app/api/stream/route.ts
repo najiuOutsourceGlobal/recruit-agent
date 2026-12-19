@@ -1,6 +1,8 @@
 import { gatewayUrl } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
+// Serverless hosts cap request time; the browser reconnects after it and the gateway replays the call.
+export const maxDuration = 300;
 
 /** Proxies the gateway's live event stream so the admin key never reaches the browser. */
 export async function GET(req: Request) {
