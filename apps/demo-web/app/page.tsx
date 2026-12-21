@@ -4,7 +4,9 @@ import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
 import { DEMO_CANDIDATES, SCRIPTS } from "@/lib/demo";
 import { useCallEvents } from "@/components/useCallEvents";
 import { Mic } from "@/components/Mic";
-import { AgentState, Outcome, StepTracker, ToolFeed, Transcript } from "@/components/CallView";
+import { AgentState, Outcome, StepTracker, ToolFeed, Transcript, stepProgress } from "@/components/CallView";
+import { ActivityIcon, ClipboardIcon, ExternalIcon, ListIcon, PhoneIcon, PhoneOffIcon } from "@/components/icons";
+import { Header } from "@/components/Header";
 
 interface Session {
   serverUrl: string;
@@ -22,6 +24,9 @@ export default function DemoPage() {
   const [error, setError] = useState<string | null>(null);
   const events = useCallEvents(session?.callId ?? null);
   const candidate = DEMO_CANDIDATES.find((c) => c.id === candidateId)!;
+  const script = SCRIPTS.find((s) => s.id === scriptId)!;
+  const progress = stepProgress(scriptId, events);
+  const toolCount = events.filter((e) => e.type === "tool_call").length;
 
   async function start() {
     setStarting(true);
@@ -43,79 +48,189 @@ export default function DemoPage() {
   }
 
   return (
-    <main>
-      <h1>AI recruitment calls · live demo</h1>
-      <p className="sub">
-        Mary, an AI assistant, runs the CC team&apos;s call script and updates Worknation and the ERP as she goes. Demo
-        data only.
-      </p>
+    <>
+      <Header />
+      <main>
+        <section className="intro">
+          <h1>AI recruitment calls</h1>
+          <p>
+            Mary, an AI assistant, runs the CC team&apos;s call script and updates Worknation and the ERP as she goes. Pick
+            a candidate and a script, then talk to her as the candidate would.
+          </p>
+        </section>
 
-      <div className="panel row" style={{ marginBottom: 16 }}>
-        <select value={candidateId} onChange={(e) => setCandidateId(e.target.value)} disabled={!!session}>
-          {DEMO_CANDIDATES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} · {c.site} · {c.scenario}
-            </option>
-          ))}
-        </select>
-        <select value={scriptId} onChange={(e) => setScriptId(e.target.value)} disabled={!!session}>
-          {SCRIPTS.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-        <label className="row" style={{ gap: 6 }}>
-          <input type="checkbox" checked={phoneQuality} onChange={(e) => setPhoneQuality(e.target.checked)} disabled={!!session} />
-          Phone-line audio (8 kHz)
-        </label>
-        {!session ? (
-          <button className="primary" onClick={start} disabled={starting}>
-            {starting ? "Starting…" : `Start call as ${candidate.name}`}
-          </button>
-        ) : (
-          <button className="danger" onClick={() => setSession(null)}>
-            End and reset
-          </button>
-        )}
-        {session && (
-          <a className="note" href={`/recruiter?room=${session.roomName}`} target="_blank" rel="noreferrer">
-            Open recruiter view ↗
-          </a>
-        )}
-        {error && <span className="err">{error}</span>}
-      </div>
+        <section className="card setup" aria-label="Call setup">
+          <fieldset className="field" disabled={!!session}>
+            <legend className="field-label">Candidate</legend>
+            <div className="tiles">
+              {DEMO_CANDIDATES.map((c) => (
+                <label key={c.id} className={`tile ${c.id === candidateId ? "tile-on" : ""}`}>
+                  <input
+                    type="radio"
+                    name="candidate"
+                    value={c.id}
+                    checked={c.id === candidateId}
+                    onChange={() => setCandidateId(c.id)}
+                  />
+                  <span className="avatar">{c.name[0]}</span>
+                  <span className="tile-text">
+                    <span className="tile-title">
+                      {c.name} <span className="tile-site">· {c.site}</span>
+                    </span>
+                    <span className="tile-sub">{c.scenario}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-      <div className="grid">
-        <div className="panel">
-          <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-            <h2 style={{ margin: 0 }}>Conversation</h2>
+          <div className="setup-row">
+            <fieldset className="field" disabled={!!session}>
+              <legend className="field-label">Script</legend>
+              <div className="segmented" role="radiogroup">
+                {SCRIPTS.map((s) => (
+                  <label key={s.id} className={s.id === scriptId ? "seg-on" : ""}>
+                    <input
+                      type="radio"
+                      name="script"
+                      value={s.id}
+                      checked={s.id === scriptId}
+                      onChange={() => setScriptId(s.id)}
+                    />
+                    {s.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className={`switch ${session ? "switch-off" : ""}`}>
+              <input
+                type="checkbox"
+                checked={phoneQuality}
+                onChange={(e) => setPhoneQuality(e.target.checked)}
+                disabled={!!session}
+              />
+              <span className="switch-track" aria-hidden="true" />
+              <span>
+                Phone-line audio <span className="muted">8 kHz</span>
+              </span>
+            </label>
+
+            <div className="setup-actions">
+              {error && (
+                <span className="error" role="alert">
+                  {error}
+                </span>
+              )}
+              {!session ? (
+                <button className="btn btn-primary" onClick={start} disabled={starting}>
+                  {starting ? <span className="spinner" /> : <PhoneIcon size={16} />}
+                  {starting ? "Starting…" : `Start call as ${candidate.name}`}
+                </button>
+              ) : (
+                <button className="btn btn-danger" onClick={() => setSession(null)}>
+                  <PhoneOffIcon size={16} />
+                  End and reset
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <div className="grid">
+          <section className="card call">
+            <header className="card-head">
+              <div className="card-title">
+                <span className="card-icon">
+                  <PhoneIcon size={15} />
+                </span>
+                <div>
+                  <h2>Conversation</h2>
+                  <p className="card-sub">
+                    {candidate.name} · {script.label}
+                  </p>
+                </div>
+              </div>
+              <div className="call-controls">
+                {session ? (
+                  <>
+                    <span className="live">
+                      <span className="live-dot" /> Live
+                    </span>
+                    <LiveKitRoom
+                      serverUrl={session.serverUrl}
+                      token={session.participantToken}
+                      connect
+                      audio={false}
+                      video={false}
+                    >
+                      <Mic phoneQuality={phoneQuality} />
+                      <RoomAudioRenderer />
+                      <AgentState />
+                    </LiveKitRoom>
+                  </>
+                ) : (
+                  <span className="pill pill-quiet">Not connected</span>
+                )}
+              </div>
+            </header>
+            <Transcript events={events} />
             {session && (
-              <LiveKitRoom serverUrl={session.serverUrl} token={session.participantToken} connect audio={false} video={false}>
-                <Mic phoneQuality={phoneQuality} />
-                <RoomAudioRenderer />
-                <AgentState />
-              </LiveKitRoom>
+              <footer className="card-foot">
+                <span className="muted">Need a person on the line?</span>
+                <a className="link" href={`/recruiter?room=${session.roomName}`} target="_blank" rel="noreferrer">
+                  Open recruiter view <ExternalIcon size={13} />
+                </a>
+              </footer>
             )}
-          </div>
-          <Transcript events={events} />
-        </div>
+          </section>
 
-        <div className="stack">
-          <div className="panel">
-            <h2>Script step</h2>
-            <StepTracker scriptId={scriptId} events={events} />
-          </div>
-          <div className="panel">
-            <h2>Worknation + ERP activity</h2>
-            <ToolFeed events={events} />
-          </div>
-          <div className="panel">
-            <h2>Call result</h2>
-            {session ? <Outcome callId={session.callId} events={events} /> : <p className="note">Start a call.</p>}
+          <div className="stack">
+            <section className="card">
+              <header className="card-head">
+                <div className="card-title">
+                  <span className="card-icon">
+                    <ListIcon size={15} />
+                  </span>
+                  <h2>Script steps</h2>
+                </div>
+                <span className="count">
+                  {progress.done}/{progress.total}
+                </span>
+              </header>
+              <div className="progress" aria-hidden="true">
+                <span style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
+              </div>
+              <StepTracker scriptId={scriptId} events={events} />
+            </section>
+
+            <section className="card">
+              <header className="card-head">
+                <div className="card-title">
+                  <span className="card-icon">
+                    <ActivityIcon size={15} />
+                  </span>
+                  <h2>Worknation + ERP activity</h2>
+                </div>
+                {toolCount > 0 && <span className="count">{toolCount}</span>}
+              </header>
+              <ToolFeed events={events} />
+            </section>
+
+            <section className="card">
+              <header className="card-head">
+                <div className="card-title">
+                  <span className="card-icon">
+                    <ClipboardIcon size={15} />
+                  </span>
+                  <h2>Call result</h2>
+                </div>
+              </header>
+              {session ? <Outcome callId={session.callId} events={events} /> : <p className="note">Start a call.</p>}
+            </section>
           </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </>
   );
 }
