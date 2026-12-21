@@ -20,6 +20,7 @@ export default function DemoPage() {
   const [scriptId, setScriptId] = useState<string>(SCRIPTS[0].id);
   const [phoneQuality, setPhoneQuality] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const [ended, setEnded] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const events = useCallEvents(session?.callId ?? null);
@@ -31,6 +32,7 @@ export default function DemoPage() {
   async function start() {
     setStarting(true);
     setError(null);
+    setEnded(false);
     try {
       const res = await fetch("/api/start", {
         method: "POST",
@@ -128,9 +130,9 @@ export default function DemoPage() {
                   {starting ? "Starting…" : `Start call as ${candidate.name}`}
                 </button>
               ) : (
-                <button className="btn btn-danger" onClick={() => setSession(null)}>
-                  <PhoneOffIcon size={16} />
-                  End and reset
+                <button className={`btn ${ended ? "btn-primary" : "btn-danger"}`} onClick={() => setSession(null)}>
+                  {ended ? <PhoneIcon size={16} /> : <PhoneOffIcon size={16} />}
+                  {ended ? "New call" : "End and reset"}
                 </button>
               )}
             </div>
@@ -152,7 +154,9 @@ export default function DemoPage() {
                 </div>
               </div>
               <div className="call-controls">
-                {session ? (
+                {session && ended ? (
+                  <span className="pill pill-quiet">Call ended</span>
+                ) : session ? (
                   <>
                     <span className="live">
                       <span className="live-dot" /> Live
@@ -161,6 +165,10 @@ export default function DemoPage() {
                       serverUrl={session.serverUrl}
                       token={session.participantToken}
                       connect
+                      onDisconnected={(reason) => {
+                        // Mary hangs up by closing the room. 1 = CLIENT_INITIATED: we left (reset or unmount).
+                        if (reason !== 1) setEnded(true);
+                      }}
                       audio={false}
                       video={false}
                     >
@@ -175,7 +183,7 @@ export default function DemoPage() {
               </div>
             </header>
             <Transcript events={events} />
-            {session && (
+            {session && !ended && (
               <footer className="card-foot">
                 <span className="muted">Need a person on the line?</span>
                 <a className="link" href={`/recruiter?room=${session.roomName}`} target="_blank" rel="noreferrer">

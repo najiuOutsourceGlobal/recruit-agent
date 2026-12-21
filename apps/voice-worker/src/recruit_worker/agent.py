@@ -102,8 +102,7 @@ class RecruiterAgent(Agent):
     async def _finish(self, disposition: str) -> None:
         await self.gw.tool("set_disposition", {"code": disposition})
         await self.gw.event("status", {"ended": disposition, "answers_recorded": sorted(self.flow.answers)})
-        await asyncio.sleep(0.5)
-        self.job.shutdown(reason=f"call ended: {disposition}")
+        await hang_up(self.job, reason=f"call ended: {disposition}")
 
     async def _tool(self, name: str, args: dict[str, Any] | None = None, *, any_step: bool = False) -> Any:
         try:
@@ -224,6 +223,15 @@ def build_llm():
     if os.environ.get("LLM_PROVIDER", "openai").lower() == "anthropic":
         return anthropic.LLM(model=os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5"), temperature=0.2)
     return openai.LLM(model=os.environ.get("OPENAI_MODEL", "gpt-4.1-mini"), temperature=0.2)
+
+
+async def hang_up(ctx: JobContext, reason: str) -> None:
+    """Ends the call for everyone: deleting the room disconnects the browser caller and hangs up a SIP caller.
+    Leaving the room alone (shutdown) would leave the caller on a silent line. Not used for transfers, where the
+    caller stays for the recruiter."""
+    await asyncio.sleep(1.0)  # let the closing line finish playing on the caller's side
+    await ctx.delete_room()  # logs its own errors
+    ctx.shutdown(reason=reason)
 
 
 async def transfer(ctx: JobContext, transfer_uri: str | None) -> None:
